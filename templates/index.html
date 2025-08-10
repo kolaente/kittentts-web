@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>KittenTTS Web Interface</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        h1 {
+            color: #333;
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        .form-group {
+            margin-bottom: 20px;
+        }
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 500;
+            color: #555;
+        }
+        textarea {
+            width: 100%;
+            min-height: 120px;
+            padding: 12px;
+            border: 2px solid #ddd;
+            border-radius: 6px;
+            font-size: 16px;
+            resize: vertical;
+            box-sizing: border-box;
+        }
+        select {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #ddd;
+            border-radius: 6px;
+            font-size: 16px;
+            background: white;
+            box-sizing: border-box;
+        }
+        .button-group {
+            text-align: center;
+            margin-top: 30px;
+        }
+        button {
+            background: #007bff;
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            font-size: 16px;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+        button:hover {
+            background: #0056b3;
+        }
+        button:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+        }
+        .audio-player {
+            margin-top: 20px;
+            text-align: center;
+            display: none;
+        }
+        .audio-player audio {
+            width: 100%;
+            max-width: 400px;
+        }
+        .loading {
+            display: none;
+            color: #007bff;
+            font-style: italic;
+            text-align: center;
+            margin-top: 10px;
+        }
+        .error {
+            color: #dc3545;
+            background: #f8d7da;
+            border: 1px solid #f5c6cb;
+            padding: 10px;
+            border-radius: 4px;
+            margin-top: 10px;
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🐱 KittenTTS Web Interface</h1>
+        
+        <form id="ttsForm">
+            <div class="form-group">
+                <label for="text">Text to Synthesize:</label>
+                <textarea 
+                    id="text" 
+                    name="text" 
+                    placeholder="Enter the text you want to convert to speech..."
+                    required
+                ></textarea>
+            </div>
+            
+            <div class="form-group">
+                <label for="voice">Voice Selection:</label>
+                <select id="voice" name="voice">
+                    {% for voice in voices %}
+                    <option value="{{ voice }}" {% if voice == 'expr-voice-2-f' %}selected{% endif %}>
+                        {{ voice.replace('expr-voice-', 'Voice ').replace('-m', ' (Male)').replace('-f', ' (Female)') }}
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+            
+            <div class="button-group">
+                <button type="submit" id="synthesizeBtn">🎵 Generate Speech</button>
+            </div>
+            
+            <div class="loading" id="loading">
+                Generating audio... This may take a few moments.
+            </div>
+            
+            <div class="error" id="error"></div>
+            
+            <div class="audio-player" id="audioPlayer">
+                <h3>Generated Audio:</h3>
+                <audio id="audioElement" controls>
+                    Your browser does not support the audio element.
+                </audio>
+                <br><br>
+                <a id="downloadLink" download="synthesized_audio.wav">
+                    <button type="button">💾 Download Audio</button>
+                </a>
+            </div>
+        </form>
+    </div>
+
+    <script>
+        document.getElementById('ttsForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            
+            const text = document.getElementById('text').value.trim();
+            const voice = document.getElementById('voice').value;
+            const button = document.getElementById('synthesizeBtn');
+            const loading = document.getElementById('loading');
+            const error = document.getElementById('error');
+            const audioPlayer = document.getElementById('audioPlayer');
+            
+            if (!text) {
+                showError('Please enter some text to synthesize.');
+                return;
+            }
+            
+            // Reset UI
+            error.style.display = 'none';
+            audioPlayer.style.display = 'none';
+            loading.style.display = 'block';
+            button.disabled = true;
+            button.textContent = 'Generating...';
+            
+            try {
+                const formData = new FormData();
+                formData.append('text', text);
+                formData.append('voice', voice);
+                
+                const response = await fetch('/synthesize', {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                if (!response.ok) {
+                    const errorText = await response.text();
+                    throw new Error(errorText || 'Failed to generate audio');
+                }
+                
+                const audioBlob = await response.blob();
+                const audioUrl = URL.createObjectURL(audioBlob);
+                
+                // Set up audio player
+                const audioElement = document.getElementById('audioElement');
+                const downloadLink = document.getElementById('downloadLink');
+                
+                audioElement.src = audioUrl;
+                downloadLink.href = audioUrl;
+                
+                audioPlayer.style.display = 'block';
+                
+            } catch (err) {
+                showError('Error: ' + err.message);
+            } finally {
+                loading.style.display = 'none';
+                button.disabled = false;
+                button.textContent = '🎵 Generate Speech';
+            }
+        });
+        
+        function showError(message) {
+            const error = document.getElementById('error');
+            error.textContent = message;
+            error.style.display = 'block';
+        }
+    </script>
+</body>
+</html>
